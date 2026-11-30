@@ -34,4 +34,10 @@ describe('deploy surface', () => {
     const { rewrites } = JSON.parse(read('vercel.json')) as { rewrites: { source: string }[] }
     expect(rewrites[0]!.source).toBe('/((?!assets/|.*\\..*).*)')
   })
+
+  it('keeps API paths out of the static-file rule', () => {
+    const nginx = read('nginx.pdf-import.conf')
+    expect(nginx).toContain('location ^~ /api/pdf-import/ {')
+    expect(nginx).not.toContain('location /api/pdf-import/ {')
+  })
 })
