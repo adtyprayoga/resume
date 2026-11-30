@@ -41,6 +41,13 @@ describe('App startup', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Restored Name')
   })
 
+  it('exposes the paper workspace as the main landmark', () => {
+    render(App)
+    const main = screen.getByRole('main')
+    expect(main).toHaveClass('workspace-main')
+    expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent('Aditya Prayoga')
+  })
+
   it('does not let the first autosave overwrite stored work', () => {
     // Hydration must happen before the autosave effect runs. If it did not,
     // the effect would write a fresh sample over the stored resume on load.

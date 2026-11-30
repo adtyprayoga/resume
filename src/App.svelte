@@ -387,7 +387,7 @@
       <SectionsPanel id={PANEL_ID.sections} onClose={() => void setPanel('sections', false)} onNavigate={(target) => void navigateSection(target)} />
     {/if}
 
-    <div class="workspace-main">
+    <main class="workspace-main">
       <FirstRunIntro />
 
       <div class="preview-container" bind:this={previewContainer}>
@@ -399,7 +399,7 @@
           {/if}
         </div>
       </div>
-    </div>
+    </main>
 
     {#if settingsOpen}
       <SettingsPanel id={PANEL_ID.settings} onClose={() => void setPanel('settings', false)} />
