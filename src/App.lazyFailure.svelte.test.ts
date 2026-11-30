@@ -48,6 +48,8 @@ it('closes a storybook that fails to load, explains why, and opens it on the nex
   expect(load).toHaveBeenCalledTimes(2)
 
   await user.keyboard('{Escape}')
+  // Only the cached view can render: the loader never settles again.
+  load.mockReturnValue(new Promise(() => {}) as ReturnType<typeof lazyDialogs.storybook>)
   await user.click(within(toolbar()).getByRole('button', { name: 'Tell my story' }))
   expect(screen.getByRole('dialog', { name: 'Your story' })).toBeInTheDocument()
 })

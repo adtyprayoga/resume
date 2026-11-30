@@ -145,12 +145,17 @@ describe('saved-data recovery', () => {
 
   it('an import dialog that fails to load explains why and leaves stored data untouched', async () => {
     localStorage.setItem(DOCUMENT_KEY, NEWER)
-    vi.spyOn(lazyDialogs, 'importDialog').mockRejectedValueOnce(new Error('chunk 404'))
+    let failImport!: () => void
+    vi.spyOn(lazyDialogs, 'importDialog').mockImplementationOnce(
+      () => new Promise((_, reject) => { failImport = () => reject(new Error('chunk 404')) }) as ReturnType<typeof lazyDialogs.importDialog>,
+    )
     render(App)
     await recoveryHeading()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.click(screen.getByRole('button', { name: 'Upload' }))
     await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
+    screen.getByRole('button', { name: 'Retry' }).focus()
+    failImport()
     expect(await screen.findByRole('alert')).toHaveTextContent("That part of the app didn't load. Finish any open edit, then reload the page to get the latest version.")
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Upload' })).toHaveFocus()
