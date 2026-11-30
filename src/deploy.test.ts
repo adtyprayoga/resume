@@ -14,8 +14,8 @@ describe('deploy surface', () => {
 
   it('describes the page for search results', () => {
     const description = read('index.html').match(/<meta name="description" content="([^"]+)" \/>/)
-    expect(description?.[1].length).toBeGreaterThanOrEqual(50)
-    expect(description?.[1].length).toBeLessThanOrEqual(160)
+    expect(description?.[1]?.length ?? 0).toBeGreaterThanOrEqual(50)
+    expect(description?.[1]?.length ?? 0).toBeLessThanOrEqual(160)
   })
 
   for (const config of ['nginx.conf', 'nginx.pdf-import.conf']) {
@@ -32,6 +32,6 @@ describe('deploy surface', () => {
 
   it('keeps dotted paths out of the Vercel rewrite', () => {
     const { rewrites } = JSON.parse(read('vercel.json')) as { rewrites: { source: string }[] }
-    expect(rewrites[0].source).toBe('/((?!assets/|.*\\..*).*)')
+    expect(rewrites[0]!.source).toBe('/((?!assets/|.*\\..*).*)')
   })
 })

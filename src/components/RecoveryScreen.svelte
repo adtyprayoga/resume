@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import UploadMenu from './shell/UploadMenu.svelte'
-  import ImportDialog from './ImportDialog.svelte'
+  import { loadOnce } from '$lib/ui/lazy'
   import { sampleDocument } from '../data/sample'
   import { t, translatedMessage, type UiMessage } from '$lib/i18n/ui'
   import { prefs } from '$lib/state/preferences.svelte'
   import { recovery } from '$lib/state/recovery.svelte'
+
+  const loadImportDialog = loadOnce(() => import('./ImportDialog.svelte'))
 
   let importing = $state(false)
   let importFormat = $state<'pdf' | 'json'>('json')
@@ -73,7 +75,9 @@
   </main>
 
   {#if importing}
-    <ImportDialog format={importFormat} onClose={closeImport} commit={(doc) => recovery.commit(doc)} />
+    {#await loadImportDialog() then mod}
+      <mod.default format={importFormat} onClose={closeImport} commit={(doc) => recovery.commit(doc)} />
+    {/await}
   {/if}
 {/if}
 

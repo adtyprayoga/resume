@@ -1,8 +1,7 @@
 <script lang="ts">
-  import Storybook from './components/story/Storybook.svelte'
   import { storyAttention } from '$lib/state/storyAttention.svelte'
   import { storyHighlights } from '$lib/state/storyHighlights.svelte'
-  import ImportDialog from './components/ImportDialog.svelte'
+  import { loadOnce } from '$lib/ui/lazy'
   import UploadMenu from './components/shell/UploadMenu.svelte'
   import PersistenceHost from './components/PersistenceHost.svelte'
   import RecoveryScreen from './components/RecoveryScreen.svelte'
@@ -35,6 +34,8 @@
   recovery.open()
 
   let storyOpen = $state(false)
+  const loadStorybook = loadOnce(() => import('$components/story/Storybook.svelte'))
+  const loadImportDialog = loadOnce(() => import('$components/ImportDialog.svelte'))
   let undoButton = $state<HTMLButtonElement | undefined>()
   $effect(() => {
     untrack(() => storyAttention.start())
@@ -408,10 +409,16 @@
 </div>
 
 {#if !storyOpen}<EditLayer />{/if}
-{#if storyOpen}<Storybook onClose={closeStory} />{/if}
+{#if storyOpen}
+  {#await loadStorybook() then mod}
+    <mod.default onClose={closeStory} />
+  {/await}
+{/if}
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-print-hide>{editing.announcement}</div>
 
 {#if importing}
-  <ImportDialog format={importFormat} onClose={closeImport} />
+  {#await loadImportDialog() then mod}
+    <mod.default format={importFormat} onClose={closeImport} />
+  {/await}
 {/if}
 {/if}
