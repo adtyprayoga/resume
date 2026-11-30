@@ -37,20 +37,39 @@
   let StorybookView = $state<Awaited<ReturnType<typeof lazyDialogs.storybook>>['default']>()
   let ImportView = $state<Awaited<ReturnType<typeof lazyDialogs.importDialog>>['default']>()
   let loadFailed = $state(false)
+  /** Bumped by every Import open and by a cancel, so a late load can tell it is stale. */
+  let importAttempt = 0
 
   /**
    * Opens a dialog whose code is not in the entry bundle. A failed fetch must
    * undo whatever the open handler changed (story: inert; import: suspended
    * editing), so the caller passes the same close path its dialog uses.
+   * `current` drops a load that a later open or a cancel has superseded.
    */
-  function openLazy<C>(load: () => Promise<{ default: C }>, show: (view: C) => void, close: () => void) {
+  function openLazy<C>(
+    load: () => Promise<{ default: C }>,
+    show: (view: C) => void,
+    close: () => void,
+    current: () => boolean,
+  ) {
     load().then(
-      (mod) => show(mod.default),
+      (mod) => {
+        if (current()) show(mod.default)
+      },
       () => {
+        if (!current()) return
         loadFailed = true
         close()
       },
     )
+  }
+
+  /** An Import that has not rendered yet belongs to no one: opening the story drops it. */
+  const cancelPendingImport = () => {
+    if (!importing || ImportView) return
+    importAttempt++
+    importing = false
+    editing.resume()
   }
   let undoButton = $state<HTMLButtonElement | undefined>()
   $effect(() => {
@@ -58,13 +77,14 @@
     return () => storyAttention.stop()
   })
   const openStory = () => {
+    cancelPendingImport()
     editing.dismiss()
     storyAttention.acknowledge()
     uploadOpen = false
     exportOpen = false
     loadFailed = false
     storyOpen = true
-    openLazy(() => lazyDialogs.storybook(), (view) => (StorybookView = view), closeStory)
+    openLazy(() => lazyDialogs.storybook(), (view) => (StorybookView = view), closeStory, () => storyOpen)
   }
   const closeStory = () => {
     storyOpen = false
@@ -285,7 +305,8 @@
     loadFailed = false
     editing.suspend()
     importing = true
-    openLazy(() => lazyDialogs.importDialog(), (view) => (ImportView = view), closeImport)
+    const attempt = ++importAttempt
+    openLazy(() => lazyDialogs.importDialog(), (view) => (ImportView = view), closeImport, () => attempt === importAttempt)
   }
 
   /** Text fields keep the browser's own undo; modal dialogs keep the app's out of their way. */

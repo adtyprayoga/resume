@@ -9,6 +9,25 @@ import { prefs } from '$lib/state/preferences.svelte'
 const MESSAGE = "That part of the app didn't load. Finish any open edit, then reload the page to get the latest version."
 const toolbar = () => screen.getByRole('toolbar', { name: 'Resume actions' })
 
+/** Holds the Import chunk until the test settles it. */
+const holdImport = () => {
+  const real = lazyDialogs.importDialog
+  const held = { release: async (): Promise<void> => {}, fail: (): void => {} }
+  vi.spyOn(lazyDialogs, 'importDialog').mockImplementationOnce(
+    () => new Promise((resolve, reject) => {
+      held.release = async () => { resolve(await real()) }
+      held.fail = () => reject(new Error('chunk 404'))
+    }) as ReturnType<typeof real>,
+  )
+  return held
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const openUploadMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(within(toolbar()).getByRole('button', { name: 'Upload' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
+}
+
 beforeEach(() => { localStorage.clear(); prefs.uiLocale = 'en'; editing.reset() })
 afterEach(() => vi.restoreAllMocks())
 
@@ -51,4 +70,38 @@ it('resumes the open draft when the import dialog fails to load, and opens it on
   await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
   expect(await screen.findByRole('dialog', { name: 'Import resume JSON' })).toBeInTheDocument()
   expect(screen.queryByText(MESSAGE)).toBeNull()
+})
+
+it('opening the story while Import is still loading cancels that Import', async () => {
+  const held = holdImport()
+  render(App)
+  const user = userEvent.setup()
+  await openUploadMenu(user)
+  await user.click(within(toolbar()).getByRole('button', { name: 'Tell my story' }))
+  await screen.findByRole('dialog', { name: 'Your story' })
+  expect(editing.suspended).toBe(false)
+
+  await held.release()
+  await settle()
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(screen.queryByRole('dialog', { name: 'Import resume JSON' })).toBeNull()
+
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await openUploadMenu(user)
+  expect(await screen.findByRole('dialog', { name: 'Import resume JSON' })).toBeInTheDocument()
+})
+
+it('a late failure from a cancelled Import neither alerts nor steals focus', async () => {
+  const held = holdImport()
+  render(App)
+  const user = userEvent.setup()
+  await openUploadMenu(user)
+  await user.click(within(toolbar()).getByRole('button', { name: 'Tell my story' }))
+  const story = await screen.findByRole('dialog', { name: 'Your story' })
+
+  held.fail()
+  await settle()
+  expect(screen.queryByText(MESSAGE)).toBeNull()
+  expect(story.contains(document.activeElement)).toBe(true)
 })
