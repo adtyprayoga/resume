@@ -6,7 +6,7 @@ import { lazyDialogs } from '$components/lazyDialogs'
 import { editing } from '$lib/state/editing.svelte'
 import { prefs } from '$lib/state/preferences.svelte'
 
-const MESSAGE = "That part of the app didn't load. Reload the page to get the latest version."
+const MESSAGE = "That part of the app didn't load. Finish any open edit, then reload the page to get the latest version."
 const toolbar = () => screen.getByRole('toolbar', { name: 'Resume actions' })
 
 beforeEach(() => { localStorage.clear(); prefs.uiLocale = 'en'; editing.reset() })

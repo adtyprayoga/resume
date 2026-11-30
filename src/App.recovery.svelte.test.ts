@@ -151,7 +151,7 @@ describe('saved-data recovery', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.click(screen.getByRole('button', { name: 'Upload' }))
     await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("That part of the app didn't load. Reload the page to get the latest version.")
+    expect(await screen.findByRole('alert')).toHaveTextContent("That part of the app didn't load. Finish any open edit, then reload the page to get the latest version.")
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Upload' })).toHaveFocus()
     expect(localStorage.getItem(DOCUMENT_KEY)).toBe(NEWER)
