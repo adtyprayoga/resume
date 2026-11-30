@@ -1,8 +1,7 @@
 <script lang="ts">
-  import Storybook from './components/story/Storybook.svelte'
   import { storyAttention } from '$lib/state/storyAttention.svelte'
   import { storyHighlights } from '$lib/state/storyHighlights.svelte'
-  import ImportDialog from './components/ImportDialog.svelte'
+  import { lazyDialogs } from './components/lazyDialogs'
   import UploadMenu from './components/shell/UploadMenu.svelte'
   import PersistenceHost from './components/PersistenceHost.svelte'
   import RecoveryScreen from './components/RecoveryScreen.svelte'
@@ -35,17 +34,57 @@
   recovery.open()
 
   let storyOpen = $state(false)
+  let StorybookView = $state<Awaited<ReturnType<typeof lazyDialogs.storybook>>['default']>()
+  let ImportView = $state<Awaited<ReturnType<typeof lazyDialogs.importDialog>>['default']>()
+  let loadFailed = $state(false)
+  /** Bumped by every Import open and by a cancel, so a late load can tell it is stale. */
+  let importAttempt = 0
+
+  /**
+   * Opens a dialog whose code is not in the entry bundle. A failed fetch must
+   * undo whatever the open handler changed (story: inert; import: suspended
+   * editing), so the caller passes the same close path its dialog uses.
+   * `current` drops a load that a later open or a cancel has superseded.
+   */
+  function openLazy<C>(
+    load: () => Promise<{ default: C }>,
+    show: (view: C) => void,
+    close: () => void,
+    current: () => boolean,
+  ) {
+    load().then(
+      (mod) => {
+        if (current()) show(mod.default)
+      },
+      () => {
+        if (!current()) return
+        loadFailed = true
+        close()
+      },
+    )
+  }
+
+  /** An Import that has not rendered yet belongs to no one: opening the story drops it. */
+  const cancelPendingImport = () => {
+    if (!importing || ImportView) return
+    importAttempt++
+    importing = false
+    editing.resume()
+  }
   let undoButton = $state<HTMLButtonElement | undefined>()
   $effect(() => {
     untrack(() => storyAttention.start())
     return () => storyAttention.stop()
   })
   const openStory = () => {
+    cancelPendingImport()
     editing.dismiss()
     storyAttention.acknowledge()
     uploadOpen = false
     exportOpen = false
+    loadFailed = false
     storyOpen = true
+    openLazy(() => lazyDialogs.storybook(), (view) => (StorybookView = view), closeStory, () => storyOpen)
   }
   const closeStory = () => {
     storyOpen = false
@@ -263,8 +302,11 @@
 
   const openImport = (format: 'pdf' | 'json') => {
     importFormat = format
+    loadFailed = false
     editing.suspend()
     importing = true
+    const attempt = ++importAttempt
+    openLazy(() => lazyDialogs.importDialog(), (view) => (ImportView = view), closeImport, () => attempt === importAttempt)
   }
 
   /** Text fields keep the browser's own undo; modal dialogs keep the app's out of their way. */
@@ -355,6 +397,9 @@
     {#if prefs.saveStatus.kind === 'error'}
       <p class="save-status error" role="alert">{translatedMessage(prefs.uiLocale, prefs.saveStatus, prefs.saveStatus.message)}</p>
     {/if}
+    {#if loadFailed}
+      <p class="save-status error" role="alert">{t(prefs.uiLocale, 'app.loadFailed')}</p>
+    {/if}
     {#if storyHighlights.count > 0}
       <p class="app-demo-notice" data-print-hide>{t(prefs.uiLocale, 'story.highlights')}
         <button type="button" class="tool-btn" onclick={() => storyHighlights.clear()}>{t(prefs.uiLocale, 'story.clearHighlights')}</button>
@@ -387,7 +432,7 @@
       <SectionsPanel id={PANEL_ID.sections} onClose={() => void setPanel('sections', false)} onNavigate={(target) => void navigateSection(target)} />
     {/if}
 
-    <div class="workspace-main">
+    <main class="workspace-main">
       <FirstRunIntro />
 
       <div class="preview-container" bind:this={previewContainer}>
@@ -399,7 +444,7 @@
           {/if}
         </div>
       </div>
-    </div>
+    </main>
 
     {#if settingsOpen}
       <SettingsPanel id={PANEL_ID.settings} onClose={() => void setPanel('settings', false)} />
@@ -408,10 +453,10 @@
 </div>
 
 {#if !storyOpen}<EditLayer />{/if}
-{#if storyOpen}<Storybook onClose={closeStory} />{/if}
+{#if storyOpen && StorybookView}<StorybookView onClose={closeStory} />{/if}
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-print-hide>{editing.announcement}</div>
 
-{#if importing}
-  <ImportDialog format={importFormat} onClose={closeImport} />
+{#if importing && ImportView}
+  <ImportView format={importFormat} onClose={closeImport} />
 {/if}
 {/if}

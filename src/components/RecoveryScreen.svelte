@@ -1,16 +1,31 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import UploadMenu from './shell/UploadMenu.svelte'
-  import ImportDialog from './ImportDialog.svelte'
+  import { lazyDialogs } from './lazyDialogs'
   import { sampleDocument } from '../data/sample'
   import { t, translatedMessage, type UiMessage } from '$lib/i18n/ui'
   import { prefs } from '$lib/state/preferences.svelte'
   import { recovery } from '$lib/state/recovery.svelte'
 
   let importing = $state(false)
+  let ImportView = $state<Awaited<ReturnType<typeof lazyDialogs.importDialog>>['default']>()
   let importFormat = $state<'pdf' | 'json'>('json')
   let uploadButton = $state<HTMLButtonElement>()
   const closeImport = () => { importing = false; void tick().then(() => uploadButton?.focus()) }
+
+  /** The dialog code can fail to arrive (old tab after a redeploy); say so and stay usable. */
+  const openImport = (format: 'pdf' | 'json') => {
+    importFormat = format
+    failure = null
+    importing = true
+    lazyDialogs.importDialog().then(
+      (mod) => { ImportView = mod.default },
+      () => {
+        failure = { message: t(prefs.uiLocale, 'app.loadFailed'), messageKey: 'app.loadFailed' }
+        closeImport()
+      },
+    )
+  }
   let confirmReset = $state(false)
   let failure = $state<({ message: string } & Partial<UiMessage>) | null>(null)
 
@@ -64,7 +79,7 @@
       {/if}
       <button type="button" class="tool-btn" onclick={retry}>{t(prefs.uiLocale, 'recovery.retry')}</button>
       {#if status.kind === 'recovery'}
-        <UploadMenu bind:button={uploadButton} onSelect={(format) => { importFormat = format; importing = true }} />
+        <UploadMenu bind:button={uploadButton} onSelect={openImport} />
         <button type="button" class="tool-btn" onclick={reset}>
           {t(prefs.uiLocale, confirmReset ? 'recovery.confirmReset' : 'recovery.reset')}
         </button>
@@ -72,8 +87,8 @@
     </div>
   </main>
 
-  {#if importing}
-    <ImportDialog format={importFormat} onClose={closeImport} commit={(doc) => recovery.commit(doc)} />
+  {#if importing && ImportView}
+    <ImportView format={importFormat} onClose={closeImport} commit={(doc) => recovery.commit(doc)} />
   {/if}
 {/if}
 

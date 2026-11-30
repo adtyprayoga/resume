@@ -14,7 +14,7 @@ it('opens a format menu, closes export, and selects JSON before opening a dialog
   expect(screen.queryByRole('menu', { name: 'Export' })).toBeNull()
   expect(screen.queryByRole('dialog')).toBeNull()
   await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
-  expect(screen.getByRole('dialog', { name: 'Import resume JSON' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Import resume JSON' })).toBeInTheDocument()
 })
 it('shows only selected PDF format and an explicit picker without uploading', async () => {
   const fetch = vi.fn(); vi.stubGlobal('fetch', fetch)

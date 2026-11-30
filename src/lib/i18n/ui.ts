@@ -302,6 +302,7 @@ export const strings = {
     'app.printHint':
       'In the print dialog choose A4, set margins to Default or None, and turn off headers and footers — browsers add a URL and date that no page can suppress.',
     'app.pageBreakHint': 'Page break guides are approximate; the print preview is authoritative.',
+    'app.loadFailed': "That part of the app didn't load. Finish any open edit, then reload the page to get the latest version.",
   },
   id: {
     "story.open": "Ceritakan kisahku",
@@ -603,6 +604,7 @@ export const strings = {
     'app.printHint':
       'Pada dialog cetak, pilih A4, atur margin ke Default atau None, lalu matikan header dan footer — peramban menambahkan URL dan tanggal yang tidak dapat dihilangkan oleh halaman.',
     'app.pageBreakHint': 'Panduan batas halaman bersifat perkiraan; pratinjau cetak adalah acuan utama.',
+    'app.loadFailed': 'Bagian aplikasi ini gagal dimuat. Selesaikan suntingan yang masih terbuka, lalu muat ulang halaman untuk mendapatkan versi terbaru.',
   },
 } as const satisfies Record<Locale, Record<string, string>>
 
