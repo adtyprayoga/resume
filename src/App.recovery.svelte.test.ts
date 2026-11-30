@@ -8,6 +8,7 @@ import { AUTOSAVE_DELAY_MS } from '$lib/state/autosave'
 import { prefs } from '$lib/state/preferences.svelte'
 import { editing } from '$lib/state/editing.svelte'
 import { DOCUMENT_KEY } from '$lib/storage/persist'
+import { lazyDialogs } from '$components/lazyDialogs'
 
 const NEWER = JSON.stringify({ schemaVersion: 99, profile: { keep: 'me' } })
 
@@ -140,6 +141,25 @@ describe('saved-data recovery', () => {
     await user.click(screen.getByRole('button', { name: 'Replace resume' }))
     expect(await screen.findByRole('heading', { level: 1, name: /Person|Aditya/ })).toHaveTextContent('Imported Person')
     expect(JSON.parse(localStorage.getItem(DOCUMENT_KEY)!).profile.text.en.name).toBe('Imported Person')
+  })
+
+  it('an import dialog that fails to load explains why and leaves stored data untouched', async () => {
+    localStorage.setItem(DOCUMENT_KEY, NEWER)
+    vi.spyOn(lazyDialogs, 'importDialog').mockRejectedValueOnce(new Error('chunk 404'))
+    render(App)
+    await recoveryHeading()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("That part of the app didn't load. Reload the page to get the latest version.")
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Upload' })).toHaveFocus()
+    expect(localStorage.getItem(DOCUMENT_KEY)).toBe(NEWER)
+
+    await user.click(screen.getByRole('button', { name: 'Upload' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Upload JSON' }))
+    expect(await screen.findByRole('dialog', { name: 'Import resume JSON' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('blocked storage shows a retryable error without loading the sample or claiming nothing is saved', async () => {
