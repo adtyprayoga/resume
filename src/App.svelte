@@ -1,7 +1,7 @@
 <script lang="ts">
   import { storyAttention } from '$lib/state/storyAttention.svelte'
   import { storyHighlights } from '$lib/state/storyHighlights.svelte'
-  import { loadOnce } from '$lib/ui/lazy'
+  import { lazyDialogs } from './components/lazyDialogs'
   import UploadMenu from './components/shell/UploadMenu.svelte'
   import PersistenceHost from './components/PersistenceHost.svelte'
   import RecoveryScreen from './components/RecoveryScreen.svelte'
@@ -34,8 +34,24 @@
   recovery.open()
 
   let storyOpen = $state(false)
-  const loadStorybook = loadOnce(() => import('$components/story/Storybook.svelte'))
-  const loadImportDialog = loadOnce(() => import('$components/ImportDialog.svelte'))
+  let StorybookView = $state<Awaited<ReturnType<typeof lazyDialogs.storybook>>['default']>()
+  let ImportView = $state<Awaited<ReturnType<typeof lazyDialogs.importDialog>>['default']>()
+  let loadFailed = $state(false)
+
+  /**
+   * Opens a dialog whose code is not in the entry bundle. A failed fetch must
+   * undo whatever the open handler changed (story: inert; import: suspended
+   * editing), so the caller passes the same close path its dialog uses.
+   */
+  function openLazy<C>(load: () => Promise<{ default: C }>, show: (view: C) => void, close: () => void) {
+    load().then(
+      (mod) => show(mod.default),
+      () => {
+        loadFailed = true
+        close()
+      },
+    )
+  }
   let undoButton = $state<HTMLButtonElement | undefined>()
   $effect(() => {
     untrack(() => storyAttention.start())
@@ -46,7 +62,9 @@
     storyAttention.acknowledge()
     uploadOpen = false
     exportOpen = false
+    loadFailed = false
     storyOpen = true
+    openLazy(() => lazyDialogs.storybook(), (view) => (StorybookView = view), closeStory)
   }
   const closeStory = () => {
     storyOpen = false
@@ -264,8 +282,10 @@
 
   const openImport = (format: 'pdf' | 'json') => {
     importFormat = format
+    loadFailed = false
     editing.suspend()
     importing = true
+    openLazy(() => lazyDialogs.importDialog(), (view) => (ImportView = view), closeImport)
   }
 
   /** Text fields keep the browser's own undo; modal dialogs keep the app's out of their way. */
@@ -356,6 +376,9 @@
     {#if prefs.saveStatus.kind === 'error'}
       <p class="save-status error" role="alert">{translatedMessage(prefs.uiLocale, prefs.saveStatus, prefs.saveStatus.message)}</p>
     {/if}
+    {#if loadFailed}
+      <p class="save-status error" role="alert">{t(prefs.uiLocale, 'app.loadFailed')}</p>
+    {/if}
     {#if storyHighlights.count > 0}
       <p class="app-demo-notice" data-print-hide>{t(prefs.uiLocale, 'story.highlights')}
         <button type="button" class="tool-btn" onclick={() => storyHighlights.clear()}>{t(prefs.uiLocale, 'story.clearHighlights')}</button>
@@ -409,16 +432,10 @@
 </div>
 
 {#if !storyOpen}<EditLayer />{/if}
-{#if storyOpen}
-  {#await loadStorybook() then mod}
-    <mod.default onClose={closeStory} />
-  {/await}
-{/if}
+{#if storyOpen && StorybookView}<StorybookView onClose={closeStory} />{/if}
 <div class="sr-only" aria-live="polite" aria-atomic="true" data-print-hide>{editing.announcement}</div>
 
-{#if importing}
-  {#await loadImportDialog() then mod}
-    <mod.default format={importFormat} onClose={closeImport} />
-  {/await}
+{#if importing && ImportView}
+  <ImportView format={importFormat} onClose={closeImport} />
 {/if}
 {/if}
